@@ -1,0 +1,2174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>Home Inventory Tracker</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    :root {
+      --sheet-font-size: 12px;
+      --cell-py: 4px;
+      --cell-px: 8px;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .sheet-table {
+      font-size: var(--sheet-font-size);
+      line-height: 1.3;
+    }
+    .sheet-table th,
+    .sheet-table td {
+      padding: var(--cell-py) var(--cell-px);
+    }
+    .sheet-table .qty-btn {
+      width: calc(var(--sheet-font-size) + 10px);
+      height: calc(var(--sheet-font-size) + 10px);
+      font-size: var(--sheet-font-size);
+    }
+    .sheet-table.mode-fit {
+      table-layout: fixed;
+      width: 100%;
+    }
+    .sheet-table.mode-fit th,
+    .sheet-table.mode-fit td {
+      white-space: normal !important;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      line-height: 1.25;
+      vertical-align: middle;
+    }
+    .sheet-table.mode-fit .fit-wrap-qty {
+      flex-wrap: wrap;
+      gap: 2px;
+    }
+    .sheet-table.mode-fit .qty-btn {
+      width: calc(var(--sheet-font-size) + 7px);
+      height: calc(var(--sheet-font-size) + 7px);
+    }
+    .sheet-table.mode-fit .fit-hide-col {
+      display: none !important;
+    }
+    #tableScrollWrap.mode-fit {
+      overflow-x: hidden !important;
+    }
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35); }
+      50% { box-shadow: 0 0 0 5px rgba(239, 68, 68, 0); }
+    }
+    .low-stock-pulse {
+      animation: pulseBorder 2s infinite;
+    }
+    .tab-bar-scroll::-webkit-scrollbar {
+      height: 5px;
+    }
+    .tab-bar-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <div class="max-w-[1440px] mx-auto px-3 py-3 sm:px-4 space-y-2.5">
+
+    <!-- Compact Header -->
+    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 shadow-sm">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="package-check" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">Home Inventory</h1>
+          <div class="flex items-center gap-2 flex-wrap">
+            <p class="text-[11px] text-slate-500 leading-tight">312+ items · Shared Google Sheet Auto-Sync</p>
+            <span id="liveSyncBadge" class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-slate-100 text-slate-600">
+              <span id="liveSyncDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+              <span id="liveSyncText">Local only</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <!-- Font Size & Compact Density Control -->
+        <div class="inline-flex items-center bg-slate-100 rounded-lg border border-slate-200 p-0.5" title="Adjust font size and density">
+          <button id="fontDecBtn" type="button" class="px-2 py-1 text-xs font-bold text-slate-700 hover:bg-white rounded-md transition" aria-label="Decrease font size">A−</button>
+          <span id="fontSizeLabel" class="px-1.5 text-[11px] font-semibold text-slate-600 min-w-[34px] text-center">12px</span>
+          <button id="fontIncBtn" type="button" class="px-2 py-1 text-xs font-bold text-slate-700 hover:bg-white rounded-md transition" aria-label="Increase font size">A+</button>
+        </div>
+        <button id="densityToggleBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+          <i data-lucide="rows-3" class="w-3.5 h-3.5"></i>
+          <span id="densityLabel">Compact: On</span>
+        </button>
+
+        <button id="soundToggleBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+          <i id="soundIcon" data-lucide="volume-2" class="w-3.5 h-3.5 text-indigo-600"></i>
+          <span id="soundLabel">Sound: On</span>
+        </button>
+        <button id="openAlarmModalBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 transition">
+          <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+          <span>Alarm Tone &amp; Vol</span>
+        </button>
+        <button id="testAlarmBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+          <i data-lucide="play" class="w-3.5 h-3.5"></i>
+          <span>Test</span>
+        </button>
+        <button id="openDriveModalBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition">
+          <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+          <span>Google Drive Sync</span>
+        </button>
+        <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Export CSV</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Sheet Tabs Bar -->
+    <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-2 rounded-xl border border-slate-200 shadow-sm">
+      <div id="tabsBar" class="flex items-center gap-1 overflow-x-auto tab-bar-scroll flex-1 pb-0.5"></div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="openNewTabBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-dashed border-indigo-300 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 transition">
+          <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">New Tab</span>
+        </button>
+        <button id="tabRefillBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition">
+          <i data-lucide="bell" class="w-3.5 h-3.5"></i>
+          <span>Refill List</span>
+          <span id="tabRefillBadge" class="px-1.5 py-0.2 text-[10px] rounded-full bg-red-600 text-white">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Slim Stats Strip + Low Stock Banner -->
+    <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-600">
+      <div class="flex flex-wrap items-center gap-3">
+        <span>All Tabs: <strong id="statTotal" class="text-slate-900">0</strong></span>
+        <span>This Tab: <strong id="statTabTotal" class="text-indigo-700">0</strong></span>
+        <span>Showing: <strong id="statShowing" class="text-slate-900">0</strong></span>
+        <span>Locations: <strong id="statLocations" class="text-emerald-700">0</strong></span>
+        <span>Low Stock: <strong id="statLow" class="text-red-600">0</strong></span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="manageTabBtn" type="button" class="hidden inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
+          <i data-lucide="settings-2" class="w-3 h-3"></i>
+          <span>Rename / Delete Tab</span>
+        </button>
+        <button id="openAddModalBtn" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span id="addBtnLabel">Add Item</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Low Stock Alert Banner -->
+    <div id="alarmBanner" class="hidden low-stock-pulse bg-red-50 border border-red-200 rounded-xl px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <i data-lucide="alert-triangle" class="w-4 h-4 text-red-600 shrink-0"></i>
+        <p class="text-xs text-red-800 truncate">
+          <strong id="alarmTitle">Low Inventory Alarm:</strong>
+          <span id="alarmText"></span>
+        </p>
+      </div>
+      <button id="goToRefillBtn" type="button" class="shrink-0 px-2.5 py-1 text-xs font-semibold rounded-lg bg-red-600 text-white hover:bg-red-700 transition">
+        Open Refill List
+      </button>
+    </div>
+
+    <!-- INVENTORY VIEW -->
+    <section id="inventoryView" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-3 py-2 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/70">
+        <div class="relative flex-1 max-w-sm">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+          <input id="searchInput" type="text" placeholder="Search item, location, or note..."
+            class="w-full pl-8 pr-2.5 py-1 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <select id="categoryFilter" class="px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">All Categories</option>
+          </select>
+
+          <select id="locationFilter" class="px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[190px]">
+            <option value="ALL">All Locations</option>
+          </select>
+
+          <button id="lowFilterToggle" type="button" class="px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+            Low Only
+          </button>
+
+          <button id="clearFiltersBtn" type="button" class="hidden px-2 py-1 text-xs font-medium rounded-lg text-indigo-600 hover:bg-indigo-50 transition">
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <div id="tableScrollWrap" class="overflow-x-auto">
+        <table id="inventoryTable" class="sheet-table w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-100 border-b border-slate-300 font-semibold uppercase tracking-wide text-slate-600">
+              <th class="border-r border-slate-200 w-8 fit-hide-col">#</th>
+              <th class="border-r border-slate-200" style="width:32%;">Item &amp; Notes</th>
+              <th class="border-r border-slate-200 hidden md:table-cell" id="colTabHeader" style="width:12%;">Tab</th>
+              <th class="border-r border-slate-200 fit-hide-col">Category</th>
+              <th class="border-r border-slate-200" style="width:20%;">Location</th>
+              <th class="border-r border-slate-200 text-center" style="width:16%;">Qty</th>
+              <th class="border-r border-slate-200 text-center" style="width:8%;">Min</th>
+              <th class="border-r border-slate-200" style="width:11%;">Status</th>
+              <th class="text-right" style="width:13%;">Edit</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+
+      <div id="emptyState" class="hidden py-10 text-center px-4">
+        <p class="text-slate-600 text-sm font-medium">No items in this tab yet.</p>
+        <p class="text-slate-400 text-xs mt-1">Click <strong>Add Item</strong> above, or edit any existing item to move it into this tab.</p>
+      </div>
+    </section>
+
+    <!-- REFILL / SHOPPING LIST VIEW -->
+    <section id="refillView" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-3.5 py-2.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/70">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">Refill / Shopping List (All Tabs)</h2>
+          <p class="text-[11px] text-slate-500">Shows every item across all tabs where Qty &lt; Min Alarm.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="copyRefillBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Copy List</span>
+          </button>
+          <button id="restockAllBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+            <span>Restock All to Min</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="refillListContainer" class="divide-y divide-slate-200"></div>
+
+      <div id="refillEmptyState" class="hidden py-10 text-center px-4">
+        <p class="text-slate-700 font-medium text-sm">Nothing needs refilling right now!</p>
+        <p class="text-slate-500 text-xs mt-1">Lower any item's quantity below its minimum alarm level to see it here.</p>
+      </div>
+    </section>
+
+    <p class="text-[11px] text-slate-500 text-center pb-2">
+      Use <strong>Google Drive Sync</strong> above to back up all tabs to your Google Sheet so your data is safe even if your phone is lost.
+    </p>
+  </div>
+
+  <!-- Add / Edit Item Modal -->
+  <div id="itemModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">Add New Item</h3>
+        <button id="closeModalBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="itemForm" class="p-5 space-y-3.5">
+        <input id="editItemId" type="hidden" value="" />
+
+        <div>
+          <label for="fName" class="block text-xs font-semibold text-slate-600 mb-1">Item Name</label>
+          <input id="fName" type="text" required placeholder="e.g., Basmati Rice, AA Battery"
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="fTab" class="block text-xs font-semibold text-slate-600 mb-1">Tab / Sheet</label>
+            <select id="fTab" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          </div>
+          <div>
+            <label for="fCategory" class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+            <select id="fCategory" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Tools">Tools</option>
+              <option value="Stationery">Stationery</option>
+              <option value="Food">Food</option>
+              <option value="Batteries">Batteries</option>
+              <option value="Clothes">Clothes</option>
+              <option value="Travel">Travel</option>
+              <option value="Kitchen">Kitchen</option>
+              <option value="Toiletries">Toiletries</option>
+              <option value="Electronics">Electronics</option>
+              <option value="Household">Household</option>
+              <option value="Medical">Medical</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="fLocation" class="block text-xs font-semibold text-slate-600 mb-1">Location (Where Kept)</label>
+          <input id="fLocation" type="text" placeholder="e.g., Cupboard 1C Drawer, Travel Bag Zip"
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label for="fQty" class="block text-xs font-semibold text-slate-600 mb-1">Current Qty</label>
+            <input id="fQty" type="number" step="any" min="0" required value="1"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="fUnit" class="block text-xs font-semibold text-slate-600 mb-1">Unit</label>
+            <input id="fUnit" type="text" required value="nos" placeholder="nos / kg / Meter"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="fMin" class="block text-xs font-semibold text-slate-600 mb-1">Min Alarm</label>
+            <input id="fMin" type="number" step="any" min="0" required value="0"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="fNotes" class="block text-xs font-semibold text-slate-600 mb-1">Notes (optional)</label>
+          <input id="fNotes" type="text" placeholder="e.g., Runs on 2 AA batteries, REQUIRED: 10"
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="pt-1 flex items-center justify-end gap-2">
+          <button id="cancelModalBtn" type="button" class="px-4 py-2 text-sm font-medium rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 transition">
+            Cancel
+          </button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition">
+            Save Item
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- New Tab Modal -->
+  <div id="tabModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-sm overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="tabModalTitle" class="text-base font-bold text-slate-900">Create New Tab</h3>
+        <button id="closeTabModalBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="tabForm" class="p-5 space-y-4">
+        <input id="tabEditOldName" type="hidden" value="" />
+        <div>
+          <label for="fTabName" class="block text-xs font-semibold text-slate-600 mb-1">Tab Name</label>
+          <input id="fTabName" type="text" required maxlength="32" placeholder="e.g., Clothes, Medicines, Kids"
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <button id="deleteTabBtn" type="button" class="hidden px-3 py-2 text-xs font-semibold rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100">
+            Delete Tab
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="cancelTabModalBtn" type="button" class="px-3.5 py-2 text-sm font-medium rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50">
+              Cancel
+            </button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700">
+              Save
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Google Drive / Google Sheets Sync Modal -->
+  <div id="driveModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white">
+        <div class="flex items-center gap-2">
+          <i data-lucide="cloud" class="w-5 h-5 text-emerald-600"></i>
+          <h3 class="text-base font-bold text-slate-900">Google Drive &amp; Sheets Sync</h3>
+        </div>
+        <button id="closeDriveModalBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs text-slate-700">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-1.5">
+          <p class="font-semibold text-emerald-900">How to link your Google Sheet (takes 2 minutes):</p>
+          <ol class="list-decimal list-inside space-y-1 text-emerald-800">
+            <li>Open <strong>Google Sheets</strong> and create a blank sheet named <strong>Home Inventory</strong>.</li>
+            <li>Go to <strong>Extensions → Apps Script</strong>, delete any existing code, and paste the script below.</li>
+            <li>Click <strong>Deploy → New deployment → Web app</strong>. Set <em>Who has access</em> to <strong>Anyone</strong>, then click <strong>Deploy</strong>.</li>
+            <li>Copy the Web App URL (starts with <code>https://script.google.com/...</code>) and paste it below.</li>
+          </ol>
+          <button id="copyAppsScriptBtn" type="button" class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Copy Apps Script Code</span>
+          </button>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="driveUrlInput" class="block font-semibold text-slate-700">Your Google Apps Script Web App URL</label>
+          <input id="driveUrlInput" type="url" placeholder="https://script.google.com/macros/s/...../exec"
+            class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <p id="driveStatusText" class="text-[11px] text-slate-500">Not synced yet.</p>
+          <label class="inline-flex items-center gap-2 pt-1 cursor-pointer select-none">
+            <input id="autoSyncToggle" type="checkbox" class="rounded accent-emerald-600" checked />
+            <span class="text-xs font-semibold text-slate-800">Auto-Sync for Shared Use (saves on every change &amp; checks every 20s)</span>
+          </label>
+          <p class="text-[11px] text-slate-500">Share this <strong>exact same Web App URL</strong> with your wife—paste it once on both phones and updates appear automatically on both devices.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="drivePushBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition">
+            <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+            <span>Save to Google Sheet</span>
+          </button>
+          <button id="drivePullBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+            <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+            <span>Load from Google Sheet</span>
+          </button>
+        </div>
+
+        <div class="border-t border-slate-200 pt-3.5 space-y-2">
+          <p class="font-semibold text-slate-700">Instant Backup File (upload to Google Drive anytime)</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="downloadJsonBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
+              <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+              <span>Download Backup (.json)</span>
+            </button>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer">
+              <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+              <span>Restore Backup (.json)</span>
+              <input id="restoreJsonInput" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alarm Tone & Volume Modal -->
+  <div id="alarmModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white">
+        <div class="flex items-center gap-2">
+          <i data-lucide="bell-ring" class="w-5 h-5 text-amber-600"></i>
+          <h3 class="text-base font-bold text-slate-900">Alarm Tone &amp; Volume</h3>
+        </div>
+        <button id="closeAlarmModalBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs text-slate-700">
+        <!-- Volume Slider -->
+        <div class="space-y-1.5 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="flex items-center justify-between">
+            <label for="alarmVolumeSlider" class="font-semibold text-slate-800">Alarm Volume</label>
+            <span id="alarmVolumeLabel" class="font-bold text-indigo-700">90%</span>
+          </div>
+          <input id="alarmVolumeSlider" type="range" min="10" max="100" step="5" value="90"
+            class="w-full accent-indigo-600 cursor-pointer" />
+          <p class="text-[11px] text-slate-500">Tip: Also make sure your phone/computer media volume is turned up.</p>
+        </div>
+
+        <!-- Built-in 11 Tones -->
+        <div class="space-y-1.5">
+          <label for="alarmToneSelect" class="block font-semibold text-slate-800">Choose Alarm Tone (11 built-in + Custom)</label>
+          <select id="alarmToneSelect" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="classic">1. Classic Alarm Clock (Loud Beep-Beep)</option>
+            <option value="siren">2. Urgent Siren (Rising &amp; Falling)</option>
+            <option value="triple">3. Kitchen Timer Triple Beep</option>
+            <option value="doorbell">4. Bright Doorbell (Ding-Dong)</option>
+            <option value="pulse">5. High-Alert Fast Pulse</option>
+            <option value="radar">6. Deep Radar Ping</option>
+            <option value="descending">7. Descending Warning Alert</option>
+            <option value="rising">8. Rising 4-Note Chime</option>
+            <option value="buzzer">9. Loud Buzzer Horn</option>
+            <option value="bell">10. Bright Metallic Bell</option>
+            <option value="soft">11. Clean Two-Tone Chime</option>
+            <option value="custom">Custom Uploaded Sound</option>
+          </select>
+        </div>
+
+        <!-- Custom Audio Upload -->
+        <div class="space-y-2 border border-dashed border-indigo-300 bg-indigo-50/60 rounded-xl p-3">
+          <p class="font-semibold text-indigo-900">Use Your Own Sound (MP3, WAV, OGG, M4A)</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer transition">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Choose Audio File</span>
+              <input id="customAudioInput" type="file" accept="audio/*" class="hidden" />
+            </label>
+            <button id="clearCustomAudioBtn" type="button" class="hidden px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
+              Remove Custom
+            </button>
+          </div>
+          <p id="customAudioLabel" class="text-[11px] text-indigo-800">No custom audio file selected yet.</p>
+        </div>
+
+        <!-- Preview & Stop Buttons -->
+        <div class="flex items-center gap-2 pt-1">
+          <button id="modalPreviewAlarmBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-amber-500 text-white hover:bg-amber-600 transition">
+            <i data-lucide="volume-2" class="w-4 h-4"></i>
+            <span>Play / Preview Selected Tone</span>
+          </button>
+          <button id="stopAlarmBtn" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+            Stop
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 right-4 max-w-sm bg-slate-900 text-white text-xs px-3.5 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    const STORAGE_KEY = 'home_inventory_v4_items';
+    const TABS_KEY = 'home_inventory_v4_tabs';
+    const SOUND_KEY = 'home_inventory_v2_sound';
+    const UI_KEY = 'home_inventory_v3_ui';
+
+    const DEFAULT_TABS = [
+      'Home / Common',
+      'Anoop Travel Bag',
+      "Wife's Travel Bag",
+      'Batteries',
+      'Food'
+    ];
+
+    const DEFAULT_ITEMS = [
+      { id: 1, name: "Screw driver 9'inch", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 2, name: "Tester 7'inch", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 3, name: "Tester 6'inch", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 4, name: "Wire Cutter", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "Tools With Anoop: 1" },
+      { id: 5, name: "Adjustable Spanner 12'inch", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 6, name: "Open Spanner Set -6-7", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 7, name: "Open Spanner Set -8-9", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 8, name: "Open Spanner Set -10-11", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 9, name: "Open Spanner Set -12-13", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 10, name: "Open Spanner Set -14-15", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 11, name: "Open Spanner Set -16-17", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 12, name: "Open Spanner Set -18-19", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 13, name: "Open Spanner Set -20-22", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 14, name: "Open Spanner Set -21-23", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 15, name: "Open Spanner Set -24-27", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 16, name: "Open Spanner Set -25-28", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 17, name: "Open Spanner Set -30-32", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 18, name: "Needle file Set", category: "Tools", location: "Cupboard 1C Drawer", qty: 10, unit: "pcs", min: 0, notes: "" },
+      { id: 19, name: "Diamond file set", category: "Tools", location: "Cupboard 1C Drawer", qty: 5, unit: "pcs", min: 0, notes: "" },
+      { id: 20, name: "L&Key set 9mm - 1.5", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 21, name: "L&Key set 9mm - 2", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 22, name: "L&Key set 9mm - 2.5", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 23, name: "L&Key set 9mm - 3", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 24, name: "L&Key set 9mm - 4", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 25, name: "L&Key set 9mm - 5", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 26, name: "L&Key set 9mm - 6", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 27, name: "L&Key set 9mm - 8", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 28, name: "L&Key set 9mm -10", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 29, name: "L&Key set 9inch - 1/16", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 30, name: "L&Key set 9inch - 5/64", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 31, name: "L&Key set 9inch - 3/32", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 32, name: "L&Key set 9inch - 1/8", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 33, name: "L&Key set 9inch - 5/32", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 34, name: "L&Key set 9inch - 3/16", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 35, name: "L&Key set 9inch - 7/32", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 36, name: "L&Key set 9inch - 1/4", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 37, name: "L&Key set 9inch - 5/16", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 38, name: "L&Key set 9inch - 3/8", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 39, name: "Hex-Saw Blade -Large", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 40, name: "Mallet Hammer", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 41, name: "Hammer", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 42, name: "Bicycle Wrench", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 43, name: "Bicycle L&key", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 44, name: "Cutting Pliar", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 45, name: "Measuring tape 15 M", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 46, name: "Measuring tape 5 M", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 47, name: "Screw driver Mini Set", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 48, name: "Safety Gloves", category: "Tools", location: "Cupboard 1C Drawer", qty: 2, unit: "pcs", min: 0, notes: "" },
+      { id: 49, name: "Glue Gun", category: "Tools", location: "Cupboard 1C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 50, name: "Glue Sticks 7mm", category: "Tools", location: "Cupboard 1C Drawer", qty: 7, unit: "pcs", min: 0, notes: "" },
+      { id: 51, name: "Plastic Scale 30cm", category: "Stationery", location: "Cupboard 2C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 52, name: "Wooden Scale 30cm", category: "Stationery", location: "Cupboard 2C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 53, name: "Steel Scale 30cm", category: "Stationery", location: "Cupboard 2C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 54, name: "Paper Cutter Large", category: "Stationery", location: "Cupboard 2C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 55, name: "colour Pencils", category: "Stationery", location: "Cupboard 2C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 56, name: "Sketchpens", category: "Stationery", location: "Cupboard 2C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 57, name: "Fevistick", category: "Stationery", location: "Cupboard 2C Drawer", qty: 3, unit: "pcs", min: 0, notes: "" },
+      { id: 58, name: "Fevikwik", category: "Stationery", location: "Cupboard 2C Drawer", qty: 5, unit: "pcs", min: 0, notes: "" },
+      { id: 59, name: "Whitw Board Marker Blue", category: "Stationery", location: "Cupboard 2C Drawer", qty: 2, unit: "pcs", min: 0, notes: "" },
+      { id: 60, name: "Whitw Board Marker Black", category: "Stationery", location: "Cupboard 2C Drawer", qty: 2, unit: "pcs", min: 0, notes: "" },
+      { id: 61, name: "Transparent packing Tape", category: "Stationery", location: "Cupboard 2C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 62, name: "Duracell -AAA battery", category: "Other", location: "Cupboard 2C Drawer", qty: 4, unit: "pcs", min: 0, notes: "" },
+      { id: 63, name: "Duracell -AA battery", category: "Other", location: "Cupboard 2C Drawer", qty: 4, unit: "pcs", min: 0, notes: "" },
+      { id: 64, name: "Everready -AA Battery", category: "Other", location: "Cupboard 2C Drawer", qty: 14, unit: "pcs", min: 0, notes: "" },
+      { id: 65, name: "Everready -AAA Battery", category: "Other", location: "Cupboard 2C Drawer", qty: 5, unit: "pcs", min: 10, notes: "REQUIRED: 10" },
+      { id: 66, name: "double sided paper tape strips", category: "Other", location: "Cupboard 2C Drawer", qty: 3, unit: "pcs", min: 0, notes: "" },
+      { id: 67, name: "cable tie", category: "Other", location: "Cupboard 2C Drawer", qty: 5, unit: "pcs", min: 0, notes: "" },
+      { id: 68, name: "table fan mount with screws", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 69, name: "hand shower accessory", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 70, name: "company id card", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 71, name: "Plastic packing rope", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 72, name: "nails heavy duty hammering", category: "Other", location: "Cupboard 2C Drawer", qty: 10, unit: "pcs", min: 0, notes: "" },
+      { id: 73, name: "50mm philip head screw", category: "Other", location: "Cupboard 2C Drawer", qty: 7, unit: "pcs", min: 0, notes: "" },
+      { id: 74, name: "25mm philip head screw", category: "Other", location: "Cupboard 2C Drawer", qty: 9, unit: "pcs", min: 0, notes: "" },
+      { id: 75, name: "plank screw 25mm", category: "Other", location: "Cupboard 2C Drawer", qty: 13, unit: "pcs", min: 0, notes: "" },
+      { id: 76, name: "old wooden removed philips head screw 25mm", category: "Other", location: "Cupboard 2C Drawer", qty: 15, unit: "pcs", min: 0, notes: "" },
+      { id: 77, name: "60mm screw", category: "Other", location: "Cupboard 2C Drawer", qty: 2, unit: "pcs", min: 0, notes: "" },
+      { id: 78, name: "75mm screw", category: "Other", location: "Cupboard 2C Drawer", qty: 2, unit: "pcs", min: 0, notes: "" },
+      { id: 79, name: "Pan head machine screw with philip/slautted drive 25mm", category: "Other", location: "Cupboard 2C Drawer", qty: 6, unit: "pcs", min: 0, notes: "" },
+      { id: 80, name: "Pan head machine screw with philip/slautted drive 40mm with rawal plug", category: "Other", location: "Cupboard 2C Drawer", qty: 4, unit: "pcs", min: 0, notes: "" },
+      { id: 81, name: "Normal machine screw with philip/slautted drive 25mm", category: "Other", location: "Cupboard 2C Drawer", qty: 2, unit: "pcs", min: 0, notes: "" },
+      { id: 82, name: "miscellaneous screw 25/50/70mm", category: "Other", location: "Cupboard 2C Drawer", qty: 10, unit: "pcs", min: 0, notes: "" },
+      { id: 83, name: "Wall plug rawal plug 25mm", category: "Other", location: "Cupboard 2C Drawer", qty: 21, unit: "pcs", min: 0, notes: "" },
+      { id: 84, name: "Wall plug rawal plug 35mm", category: "Other", location: "Cupboard 2C Drawer", qty: 21, unit: "pcs", min: 0, notes: "" },
+      { id: 85, name: "Plain washer", category: "Other", location: "Cupboard 2C Drawer", qty: 21, unit: "pcs", min: 0, notes: "" },
+      { id: 86, name: "kiwi shoe polish", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "pcs", min: 0, notes: "" },
+      { id: 87, name: "Plastic taps", category: "Other", location: "Cupboard 2C Drawer", qty: 2, unit: "pcs", min: 0, notes: "" },
+      { id: 88, name: "Hilti Bolt", category: "Other", location: "Cupboard 2C Drawer", qty: 5, unit: "nos", min: 0, notes: "" },
+      { id: 89, name: "M 8X30 Nut & bolt", category: "Other", location: "Cupboard 2C Drawer", qty: 2, unit: "nos", min: 0, notes: "" },
+      { id: 90, name: "1/2\" Elbow C PVC", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 91, name: "1/2\" to 3/4\" C PVC convertor", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 92, name: "1/2\" to 1/2\" C PVC connector", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 93, name: "1/2\" Elbow PVC", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 94, name: "1/2\" C PVC plug (female)", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 95, name: "1/2\" C PVC plug (Male)", category: "Other", location: "Cupboard 2C Drawer", qty: 2, unit: "Nos", min: 0, notes: "" },
+      { id: 96, name: "Shower Ball", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 97, name: "Ceramic Modular kitchen tap", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 98, name: "Ceramic Modular kitchen tap filter", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 99, name: "3/4 flexible water hose connector", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 100, name: "Main Line Filter Plug", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 101, name: "Teflon Tape", category: "Other", location: "Cupboard 2C Drawer", qty: 4, unit: "Nos", min: 0, notes: "" },
+      { id: 102, name: "Paint Brush 50MM", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 103, name: "Masonari Trowel", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 104, name: "Roller Brush", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 105, name: "door handel", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 106, name: "PVC Conduit 1\"straight connector", category: "Other", location: "Cupboard 2C Drawer", qty: 5, unit: "Nos", min: 0, notes: "" },
+      { id: 107, name: "PVC Conduit 1\"side way elbow", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 108, name: "PVC Conduit 1\"TOP side Connector", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 109, name: "cycle rear side wheel shaft", category: "Other", location: "Cupboard 2C Drawer", qty: 2, unit: "Nos", min: 0, notes: "" },
+      { id: 110, name: "Emery Paper 80 grade", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "sheet", min: 0, notes: "" },
+      { id: 111, name: "Anchor Roma modular switch", category: "Other", location: "Cupboard 2D Drawer", qty: 10, unit: "nos", min: 0, notes: "" },
+      { id: 112, name: "Modular 3pin plug", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 113, name: "Modular Switch", category: "Other", location: "Cupboard 2D Drawer", qty: 6, unit: "nos", min: 0, notes: "" },
+      { id: 114, name: "Modular Switch board blanks", category: "Other", location: "Cupboard 2D Drawer", qty: 5, unit: "nos", min: 0, notes: "" },
+      { id: 115, name: "16AMP 3pin plug top male", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 116, name: "2pin plug top male", category: "Other", location: "Cupboard 2D Drawer", qty: 2, unit: "nos", min: 0, notes: "" },
+      { id: 117, name: "2pin plug top female", category: "Other", location: "Cupboard 2D Drawer", qty: 2, unit: "nos", min: 0, notes: "" },
+      { id: 118, name: "AA battery Case Holder", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 119, name: "Bulb holder (hanging type)", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 120, name: "2pin plug top light duty", category: "Other", location: "Cupboard 2D Drawer", qty: 2, unit: "nos", min: 0, notes: "" },
+      { id: 121, name: "geyser high pressure hose", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 122, name: "Twist ties", category: "Other", location: "Cupboard 2D Drawer", qty: 9, unit: "nos", min: 0, notes: "" },
+      { id: 123, name: "dead weight ir blaster", category: "Other", location: "Cupboard 2D Drawer", qty: 2, unit: "nos", min: 0, notes: "" },
+      { id: 124, name: "shoe lace rope", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 125, name: "empty teflon tape blank roll", category: "Other", location: "Cupboard 2D Drawer", qty: 4, unit: "nos", min: 0, notes: "" },
+      { id: 126, name: "orange colored tabs anti scratch for kitchen iron stand", category: "Other", location: "Cupboard 2D Drawer", qty: 4, unit: "nos", min: 0, notes: "" },
+      { id: 127, name: "baby shoe whistle small", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 128, name: "geyser solenoid valve filter unit", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 129, name: "small elecric wire pieces", category: "Other", location: "Cupboard 2D Drawer", qty: 4, unit: "nos", min: 0, notes: "" },
+      { id: 130, name: "modular switch discarded for parts", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 131, name: "12 V fan projector", category: "Other", location: "Cupboard 2D Drawer", qty: 2, unit: "nos", min: 0, notes: "" },
+      { id: 132, name: "12 V fan projector connector", category: "Other", location: "Cupboard 2D Drawer", qty: 3, unit: "nos", min: 0, notes: "" },
+      { id: 133, name: "hairpin", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 134, name: "writing pad switching circuit board", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 135, name: "Aziot fan regulator", category: "Other", location: "Cupboard 2D Drawer", qty: 2, unit: "nos", min: 0, notes: "" },
+      { id: 136, name: "Normal fan regulator", category: "Other", location: "Cupboard 2D Drawer", qty: 2, unit: "nos", min: 0, notes: "" },
+      { id: 137, name: "Normal fan regulator full assembly", category: "Other", location: "Cupboard 2D Drawer", qty: 2, unit: "nos", min: 0, notes: "" },
+      { id: 138, name: "Scotch tape 3M", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 139, name: "Ethernet cable 1meter", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "Meter", min: 0, notes: "" },
+      { id: 140, name: "0.25mm sq 2core wire", category: "Other", location: "Cupboard 2D Drawer", qty: 2, unit: "Meter", min: 0, notes: "" },
+      { id: 141, name: "2.5mm sq 3core wire", category: "Other", location: "Cupboard 2D Drawer", qty: 3, unit: "Meter", min: 0, notes: "" },
+      { id: 142, name: "1mm sq wire", category: "Other", location: "Cupboard 2D Drawer", qty: 0.5, unit: "Meter", min: 10, notes: "REQUIRED: 10 METERS" },
+      { id: 143, name: "1.5mm sq 3core wire", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "Meter", min: 0, notes: "" },
+      { id: 144, name: "PVC electrical Tape", category: "Other", location: "Cupboard 2D Drawer", qty: 2, unit: "Nos", min: 3, notes: "REQUIRED: 1 NO" },
+      { id: 145, name: "small elecric wire pieces", category: "Other", location: "Cupboard 2D Drawer", qty: 5, unit: "Nos", min: 0, notes: "" },
+      { id: 146, name: "Weather Strip", category: "Other", location: "Cupboard 2D Drawer", qty: 4, unit: "Meter", min: 0, notes: "" },
+      { id: 147, name: "binding wire", category: "Other", location: "Cupboard 2D Drawer", qty: 0.7, unit: "Meter", min: 0, notes: "" },
+      { id: 148, name: "Scissors 214mm", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 149, name: "Stapler", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 150, name: "staple Pin", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 151, name: "Soap Case", category: "Other", location: "", qty: 2, unit: "nos", min: 0, notes: "" },
+      { id: 152, name: "Permanent Marker Blue", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 153, name: "Permanent Marker Black", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 154, name: "eraser", category: "Other", location: "Cupboard 2C Drawer", qty: 5, unit: "nos", min: 0, notes: "" },
+      { id: 155, name: "Digital Multi Meter", category: "Other", location: "Cupboard 2D Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 156, name: "CYCLE seat", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 157, name: "school bag", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 158, name: "A4 sheet papers", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "set", min: 0, notes: "" },
+      { id: 159, name: "safety shoes", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "pair", min: 0, notes: "" },
+      { id: 160, name: "shoe Rack New", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 161, name: "Hand Fan", category: "Other", location: "Cupboard 3B Drawer", qty: 4, unit: "nos", min: 0, notes: "" },
+      { id: 162, name: "7 clip 2 rubber & necklace set - nail cutter ,watch", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 163, name: "LAPTOP STAND", category: "Other", location: "Cupboard 2A Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 164, name: "selfie stand", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 165, name: "printer ink black", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 166, name: "printer ink yellow", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 167, name: "printer ink Cyan", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 168, name: "printer ink yellow magenta", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 169, name: "Vaccum cleaner head", category: "Other", location: "Cupboard 3B Drawer", qty: 2, unit: "nos", min: 0, notes: "" },
+      { id: 170, name: "bluetooth head set", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 171, name: "clamp", category: "Other", location: "Cupboard 2d Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 172, name: "Betadin", category: "Other", location: "Cupboard 3d Drawer", qty: 2, unit: "nos", min: 0, notes: "" },
+      { id: 173, name: "Violin spray", category: "Other", location: "Cupboard 3d Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 174, name: "cotton roll", category: "Other", location: "Cupboard 3d Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 175, name: "dressing roll", category: "Other", location: "Cupboard 3d Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 176, name: "nise tablets", category: "Other", location: "Cupboard 3d Drawer", qty: 1, unit: "pack", min: 0, notes: "" },
+      { id: 177, name: "Teeth aliner", category: "Other", location: "Cupboard 3d Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 178, name: "Thrombophob ointment((after injection)", category: "Other", location: "Cupboard 3d Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 179, name: "Bandage Regular", category: "Other", location: "Cupboard 3d Drawer", qty: 20, unit: "nos", min: 0, notes: "" },
+      { id: 180, name: "Jumbo Bandage", category: "Other", location: "Cupboard 3d Drawer", qty: 10, unit: "nos", min: 0, notes: "" },
+      { id: 181, name: "A4 Tpe envelope", category: "Other", location: "Cupboard 3B Drawer", qty: 4, unit: "nos", min: 0, notes: "" },
+      { id: 182, name: "Soldering KIT", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 183, name: "Soldering wire", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 184, name: "soldering flux", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 185, name: "Snubber Circuit", category: "Other", location: "Cupboard 3B Drawer", qty: 4, unit: "nos", min: 0, notes: "" },
+      { id: 186, name: "silica desiccant gel", category: "Other", location: "Cupboard 3B Drawer", qty: 4, unit: "nos", min: 0, notes: "" },
+      { id: 187, name: "Magic writing pad circuit", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 188, name: "JBL Headphone", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 189, name: "Ambrian headphone", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 190, name: "Headphone ear buds", category: "Other", location: "Cupboard 3B Drawer", qty: 3, unit: "set", min: 0, notes: "" },
+      { id: 191, name: "pendirive 32GB Havila", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 192, name: "small handy comb", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 193, name: "white rope lace", category: "Other", location: "Cupboard 3B Drawer", qty: 2, unit: "Nos", min: 0, notes: "" },
+      { id: 194, name: "old helmet MAN", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 195, name: "2 small potlis", category: "Other", location: "Cupboard 3B Drawer", qty: 2, unit: "Nos", min: 0, notes: "" },
+      { id: 196, name: "IPA 70% 250ml", category: "Other", location: "Above Cupboard", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 197, name: "IPA 99% 500ml", category: "Other", location: "Above Cupboard", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 198, name: "USB TO Type C", category: "Other", location: "Cupboard 3B Drawer", qty: 2, unit: "Nos", min: 0, notes: "" },
+      { id: 199, name: "USB TO Type A", category: "Other", location: "Cupboard 3B Drawer", qty: 2, unit: "Nos", min: 0, notes: "" },
+      { id: 200, name: "Type C to Type C", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 201, name: "Smart watch charging cable", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 202, name: "Noise Smart watch now working", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 203, name: "bluetooth receiver cicuit board", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 204, name: "Velcro tape pcs", category: "Other", location: "Cupboard 3B Drawer", qty: 2, unit: "Nos", min: 0, notes: "" },
+      { id: 205, name: "Preganews", category: "Other", location: "laptop bag", qty: 1, unit: "Nos", min: 0, notes: "" },
+      { id: 206, name: "shaving kit", category: "Other", location: "Cupboard 3B Drawer", qty: 2, unit: "Nos", min: 0, notes: "" },
+      { id: 207, name: "Miscellaneous small screw", category: "Other", location: "Cupboard 2C Drawer", qty: 0, unit: "pcs", min: 0, notes: "" },
+      { id: 208, name: "Best wishes envelopes", category: "Other", location: "Cupboard 3B Drawer", qty: 25, unit: "nos", min: 0, notes: "" },
+      { id: 209, name: "Ear buds", category: "Other", location: "Cupboard 3B Drawer", qty: 50, unit: "nos", min: 0, notes: "" },
+      { id: 210, name: "nylon rope", category: "Other", location: "kitchen top cardboard box", qty: 20, unit: "meter", min: 0, notes: "" },
+      { id: 211, name: "Abraham watch", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 212, name: "remote cover", category: "Other", location: "Cupboard 2C Drawer", qty: 3, unit: "nos", min: 0, notes: "" },
+      { id: 213, name: "stencil", category: "Other", location: "Cupboard 2C Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 214, name: "ziplock small plastic cover", category: "Other", location: "Cupboard 3B Drawer", qty: 10, unit: "nos", min: 0, notes: "" },
+      { id: 215, name: "tripod stand mobile holder", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 216, name: "PAINT CAN", category: "Other", location: "Cupboard 3B Drawer", qty: 1, unit: "nos", min: 0, notes: "" },
+      { id: 217, name: "Hair band", category: "Other", location: "Cupboard 3B Drawer", qty: 0, unit: "pcs", min: 0, notes: "" },
+      {"id": 218, "tab": "Anoop Travel Bag", "name": "communion", "category": "Other", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 219, "tab": "Anoop Travel Bag", "name": "Nose Mask Venus FFP1S", "category": "Medical", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 5, "notes": "REQUIRED: 5 nos"},
+      {"id": 220, "tab": "Anoop Travel Bag", "name": "xiomi back cover", "category": "Electronics", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 221, "tab": "Anoop Travel Bag", "name": "plastic spoon", "category": "Kitchen", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 222, "tab": "Anoop Travel Bag", "name": "Platic scale", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 223, "tab": "Anoop Travel Bag", "name": "3M packing tape", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 224, "tab": "Anoop Travel Bag", "name": "luxor spriral pocket book", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 3, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 225, "tab": "Anoop Travel Bag", "name": "scissor", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 226, "tab": "Anoop Travel Bag", "name": "eletrical pVC tape", "category": "Tools", "location": "Anoop Travel Bag", "qty": 2, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 227, "tab": "Anoop Travel Bag", "name": "Measuring tape", "category": "Tools", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 228, "tab": "Anoop Travel Bag", "name": "pencil sharpner", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 2, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 229, "tab": "Anoop Travel Bag", "name": "Tuparia wire cutter", "category": "Tools", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 230, "tab": "Anoop Travel Bag", "name": "paper cutter nataraj", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 231, "tab": "Anoop Travel Bag", "name": "Fevistick", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 232, "tab": "Anoop Travel Bag", "name": "Stapler Pins", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 2, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 233, "tab": "Anoop Travel Bag", "name": "knife", "category": "Tools", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 234, "tab": "Anoop Travel Bag", "name": "tuparia 5ester", "category": "Tools", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 235, "tab": "Anoop Travel Bag", "name": "4 sepses", "category": "Other", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 236, "tab": "Anoop Travel Bag", "name": "nail cuttr", "category": "Toiletries", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 237, "tab": "Anoop Travel Bag", "name": "eraser", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 238, "tab": "Anoop Travel Bag", "name": "multi tool set", "category": "Tools", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 239, "tab": "Anoop Travel Bag", "name": "sensody", "category": "Toiletries", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 240, "tab": "Anoop Travel Bag", "name": "pencil", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 241, "tab": "Anoop Travel Bag", "name": "mechanical pencil", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 242, "tab": "Anoop Travel Bag", "name": "mechanical pencil Lid", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 6, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 243, "tab": "Anoop Travel Bag", "name": "Stapler", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 244, "tab": "Anoop Travel Bag", "name": "plug female 2pin", "category": "Electronics", "location": "Anoop Travel Bag", "qty": 2, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 245, "tab": "Anoop Travel Bag", "name": "male 2pin plug", "category": "Electronics", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 246, "tab": "Anoop Travel Bag", "name": "white thread", "category": "Household", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 247, "tab": "Anoop Travel Bag", "name": "black thread", "category": "Household", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 248, "tab": "Anoop Travel Bag", "name": "pendrive 16gb MAN", "category": "Electronics", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 249, "tab": "Anoop Travel Bag", "name": "pendrive 16gb sandisk cruiser", "category": "Electronics", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 250, "tab": "Anoop Travel Bag", "name": "OTG Plug", "category": "Electronics", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 251, "tab": "Anoop Travel Bag", "name": "cleaning brush", "category": "Household", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 252, "tab": "Anoop Travel Bag", "name": "spiralnotebook", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 253, "tab": "Anoop Travel Bag", "name": "umbrela", "category": "Travel", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 254, "tab": "Anoop Travel Bag", "name": "Everllance stamp", "category": "Stationery", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 255, "tab": "Anoop Travel Bag", "name": "tripod stand digitek dtr-550 LW", "category": "Electronics", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 256, "tab": "Anoop Travel Bag", "name": "tripod stand monile holde", "category": "Electronics", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 257, "tab": "Anoop Travel Bag", "name": "mobile bedside stand", "category": "Electronics", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 258, "tab": "Anoop Travel Bag", "name": "towel", "category": "Clothes", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 259, "tab": "Anoop Travel Bag", "name": "Mens vest", "category": "Clothes", "location": "Anoop Travel Bag", "qty": 4, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 260, "tab": "Anoop Travel Bag", "name": "mens brief", "category": "Clothes", "location": "Anoop Travel Bag", "qty": 4, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 261, "tab": "Anoop Travel Bag", "name": "everllance uniform", "category": "Clothes", "location": "Anoop Travel Bag", "qty": 2, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 262, "tab": "Anoop Travel Bag", "name": "socks jockey", "category": "Clothes", "location": "Anoop Travel Bag", "qty": 4, "unit": "set", "min": 0, "notes": ""},
+      {"id": 263, "tab": "Anoop Travel Bag", "name": "Jockey pant", "category": "Clothes", "location": "Anoop Travel Bag", "qty": 3, "unit": "set", "min": 0, "notes": ""},
+      {"id": 264, "tab": "Anoop Travel Bag", "name": "Tsirt", "category": "Clothes", "location": "Anoop Travel Bag", "qty": 4, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 265, "tab": "Anoop Travel Bag", "name": "Jeans", "category": "Clothes", "location": "Anoop Travel Bag", "qty": 2, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 266, "tab": "Anoop Travel Bag", "name": "jockey handherchief", "category": "Clothes", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 267, "tab": "Anoop Travel Bag", "name": "belt", "category": "Clothes", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 268, "tab": "Anoop Travel Bag", "name": "shirt", "category": "Clothes", "location": "Anoop Travel Bag", "qty": 3, "unit": "nos", "min": 4, "notes": "REQUIRED: 1"},
+      {"id": 269, "tab": "Anoop Travel Bag", "name": "EAR PLUG VENUS N101", "category": "Travel", "location": "Anoop Travel Bag", "qty": 1, "unit": "nos", "min": 0, "notes": ""},
+      {"id": 270, "tab": "Batteries", "name": "Drawing room clock", "category": "Batteries", "location": "", "qty": 1, "unit": "batt", "min": 0, "notes": "AA \u00b7 365 days"},
+      {"id": 271, "tab": "Batteries", "name": "Bedroom clock", "category": "Batteries", "location": "", "qty": 1, "unit": "batt", "min": 0, "notes": "AA \u00b7 365 days \u00b7 Installed: 01-01-2026"},
+      {"id": 272, "tab": "Batteries", "name": "Drawing room AC remote", "category": "Batteries", "location": "", "qty": 2, "unit": "batt", "min": 0, "notes": "AAA \u00b7 365 days \u00b7 Installed: 01-01-2026"},
+      {"id": 273, "tab": "Batteries", "name": "Bedroom AC remote", "category": "Batteries", "location": "", "qty": 2, "unit": "batt", "min": 0, "notes": "AAA \u00b7 365 days \u00b7 Installed: 03-01-2026"},
+      {"id": 274, "tab": "Batteries", "name": "tV remote", "category": "Batteries", "location": "", "qty": 2, "unit": "batt", "min": 0, "notes": "AAA \u00b7 365 days \u00b7 Installed: 04-01-2026"},
+      {"id": 275, "tab": "Batteries", "name": "Thermometer remote", "category": "Batteries", "location": "", "qty": 1, "unit": "batt", "min": 0, "notes": "CR \u00b7 365 days \u00b7 Installed: 05-01-2026"},
+      {"id": 276, "tab": "Batteries", "name": "Abraham Writing Pad", "category": "Batteries", "location": "", "qty": 1, "unit": "batt", "min": 0, "notes": "CR \u00b7 365 days \u00b7 Installed: 06-01-2026"},
+      {"id": 277, "tab": "Batteries", "name": "Abraham rotating latoo toy", "category": "Batteries", "location": "", "qty": 3, "unit": "batt", "min": 0, "notes": "CR \u00b7 365 days \u00b7 Installed: 07-01-2026"},
+      {"id": 278, "tab": "Batteries", "name": "Mouse", "category": "Batteries", "location": "", "qty": 1, "unit": "batt", "min": 0, "notes": "AA \u00b7 365 days \u00b7 Installed: 08-01-2026"},
+      {"id": 279, "tab": "Batteries", "name": "Rechargeable remote car remote", "category": "Batteries", "location": "", "qty": 2, "unit": "batt", "min": 0, "notes": "AA \u00b7 365 days \u00b7 Installed: 09-01-2026"},
+      {"id": 280, "tab": "Batteries", "name": "Abraham Toy cycle", "category": "Batteries", "location": "", "qty": 2, "unit": "batt", "min": 0, "notes": "AA \u00b7 365 days \u00b7 Installed: 10-01-2026"},
+      {"id": 281, "tab": "Batteries", "name": "Abraham penguin toy", "category": "Batteries", "location": "", "qty": 3, "unit": "batt", "min": 0, "notes": "AA \u00b7 365 days \u00b7 Installed: 11-01-2026"},
+      {"id": 282, "tab": "Batteries", "name": "Abraham Song book toy", "category": "Batteries", "location": "", "qty": 3, "unit": "batt", "min": 0, "notes": "AA \u00b7 365 days \u00b7 Installed: 12-01-2026"},
+      {"id": 283, "tab": "Batteries", "name": "Wighing machine large", "category": "Batteries", "location": "", "qty": 2, "unit": "batt", "min": 0, "notes": "AAA \u00b7 365 days \u00b7 Installed: 13-01-2026"},
+      {"id": 284, "tab": "Batteries", "name": "Weighing machine medium", "category": "Batteries", "location": "", "qty": 2, "unit": "batt", "min": 0, "notes": "AAA \u00b7 365 days \u00b7 Installed: 14-01-2026"},
+      {"id": 285, "tab": "Batteries", "name": "Weighing machine small", "category": "Batteries", "location": "", "qty": 2, "unit": "batt", "min": 0, "notes": "AAA \u00b7 365 days \u00b7 Installed: 15-01-2026"},
+      {"id": 286, "tab": "Batteries", "name": "Anoop weighing machine medium", "category": "Batteries", "location": "", "qty": 2, "unit": "batt", "min": 0, "notes": "AAA \u00b7 365 days \u00b7 Installed: 16-01-2026"},
+      {"id": 287, "tab": "Batteries", "name": "living room fan 1", "category": "Batteries", "location": "", "qty": 2, "unit": "batt", "min": 0, "notes": "AAA \u00b7 365 days \u00b7 Installed: 17-01-2026"},
+      {"id": 288, "tab": "Batteries", "name": "living room fan 2", "category": "Batteries", "location": "", "qty": 2, "unit": "batt", "min": 0, "notes": "AAA \u00b7 365 days \u00b7 Installed: 18-01-2026"},
+      {"id": 289, "tab": "Batteries", "name": "multimeter 9V", "category": "Batteries", "location": "", "qty": 1, "unit": "batt", "min": 0, "notes": "9V \u00b7 365 days \u00b7 Installed: 19-01-2026"},
+      {"id": 290, "tab": "Batteries", "name": "Alarm clock", "category": "Batteries", "location": "", "qty": 2, "unit": "batt", "min": 0, "notes": "AAA \u00b7 365 days \u00b7 Installed: 20-01-2026"},
+      {"id": 291, "tab": "Batteries", "name": "Rechargeable Battery", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Rechargeable"},
+      {"id": 292, "tab": "Batteries", "name": "Rechargeable Bulb", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Rechargeable"},
+      {"id": 293, "tab": "Batteries", "name": "Torch cycle", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Rechargeable"},
+      {"id": 294, "tab": "Batteries", "name": "Torch site", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Rechargeable"},
+      {"id": 295, "tab": "Batteries", "name": "Coffee frother", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Rechargeable"},
+      {"id": 296, "tab": "Batteries", "name": "Piano", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Rechargeable"},
+      {"id": 297, "tab": "Batteries", "name": "Spin toy", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Rechargeable"},
+      {"id": 298, "tab": "Batteries", "name": "Rechargeable remote car", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Rechargeable"},
+      {"id": 299, "tab": "Batteries", "name": "Writing pad", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Rechargeable"},
+      {"id": 300, "tab": "Batteries", "name": "Anoop phone", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Device"},
+      {"id": 301, "tab": "Batteries", "name": "Anoop I phone", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Device"},
+      {"id": 302, "tab": "Batteries", "name": "Havila phone", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Device"},
+      {"id": 303, "tab": "Batteries", "name": "Havila Nokia Phone", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Device"},
+      {"id": 304, "tab": "Batteries", "name": "Anoop Hp laptop", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Device"},
+      {"id": 305, "tab": "Batteries", "name": "Anoop MSI laptop", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Device"},
+      {"id": 306, "tab": "Batteries", "name": "Havila HP Laptop", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Device"},
+      {"id": 307, "tab": "Batteries", "name": "Inverter Battery water filling", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Inverter Maintenance"},
+      {"id": 308, "tab": "Batteries", "name": "Havila Smartwatch", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Device"},
+      {"id": 309, "tab": "Batteries", "name": "Mosquito zapper bat", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Rechargeable"},
+      {"id": 310, "tab": "Batteries", "name": "Living room Nu republic speaker", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Rechargeable"},
+      {"id": 311, "tab": "Batteries", "name": "Passage Nu republic speaker", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Rechargeable"},
+      {"id": 312, "tab": "Batteries", "name": "Bluetooth headset", "category": "Batteries", "location": "", "qty": 1, "unit": "nos", "min": 0, "notes": "Rechargeable"}
+    ];
+
+    function loadTabs() {
+      try {
+        const raw = localStorage.getItem(TABS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return [...DEFAULT_TABS];
+    }
+
+    function saveTabs() {
+      try {
+        localStorage.setItem(TABS_KEY, JSON.stringify(tabs));
+      } catch (e) {}
+    }
+
+    function loadItems() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed.map(item => ({
+              ...item,
+              tab: item.tab || 'Home / Common'
+            }));
+          }
+        }
+      } catch (e) {}
+      return DEFAULT_ITEMS.map(item => ({
+        ...item,
+        tab: item.tab || 'Home / Common'
+      }));
+    }
+
+    function saveItems() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      } catch (e) {}
+      if (typeof scheduleAutoPush === 'function') scheduleAutoPush();
+    }
+
+    function loadSoundPreference() {
+      try {
+        if (localStorage.getItem(SOUND_KEY) === 'false') return false;
+      } catch (e) {}
+      return true;
+    }
+
+    function saveSoundPreference() {
+      try {
+        localStorage.setItem(SOUND_KEY, String(soundEnabled));
+      } catch (e) {}
+    }
+
+    function loadUiPrefs() {
+      try {
+        const raw = localStorage.getItem(UI_KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          const mode = (p.mode === 'normal' || p.mode === 'compact' || p.mode === 'fit')
+            ? p.mode
+            : (p.compact === false ? 'normal' : 'compact');
+          return {
+            fontSize: Math.min(15, Math.max(9, Number(p.fontSize) || 11)),
+            mode
+          };
+        }
+      } catch (e) {}
+      return { fontSize: 11, mode: 'fit' };
+    }
+
+    function saveUiPrefs() {
+      try {
+        localStorage.setItem(UI_KEY, JSON.stringify(uiPrefs));
+      } catch (e) {}
+    }
+
+    let tabs = loadTabs();
+    let items = loadItems();
+    let soundEnabled = loadSoundPreference();
+    let uiPrefs = loadUiPrefs();
+    let activeTab = 'Home / Common'; // tab name, '__ALL__', or '__REFILL__'
+    let showLowOnly = false;
+    let toastTimer = null;
+
+    // Ensure every item's tab exists in tabs list
+    items.forEach(i => {
+      if (i.tab && !tabs.includes(i.tab)) tabs.push(i.tab);
+    });
+    if (!tabs.includes(activeTab) && activeTab !== '__ALL__' && activeTab !== '__REFILL__') {
+      activeTab = tabs[0] || '__ALL__';
+    }
+
+    function applyUiPrefs() {
+      const table = document.getElementById('inventoryTable');
+      const wrap = document.getElementById('tableScrollWrap');
+      const label = document.getElementById('densityLabel');
+      const dBtn = document.getElementById('densityToggleBtn');
+
+      document.documentElement.style.setProperty('--sheet-font-size', uiPrefs.fontSize + 'px');
+
+      if (uiPrefs.mode === 'fit') {
+        document.documentElement.style.setProperty('--cell-py', '5px');
+        document.documentElement.style.setProperty('--cell-px', '4px');
+        table.classList.add('mode-fit');
+        wrap.classList.add('mode-fit');
+        label.textContent = 'View: Fit (No Scroll)';
+        dBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-emerald-400 bg-emerald-600 text-white hover:bg-emerald-700 transition';
+      } else if (uiPrefs.mode === 'compact') {
+        document.documentElement.style.setProperty('--cell-py', '3px');
+        document.documentElement.style.setProperty('--cell-px', '7px');
+        table.classList.remove('mode-fit');
+        wrap.classList.remove('mode-fit');
+        label.textContent = 'View: Compact';
+        dBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-indigo-300 bg-indigo-600 text-white hover:bg-indigo-700 transition';
+      } else {
+        document.documentElement.style.setProperty('--cell-py', '9px');
+        document.documentElement.style.setProperty('--cell-px', '12px');
+        table.classList.remove('mode-fit');
+        wrap.classList.remove('mode-fit');
+        label.textContent = 'View: Normal';
+        dBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition';
+      }
+      document.getElementById('fontSizeLabel').textContent = uiPrefs.fontSize + 'px';
+    }
+
+    const ALARM_PREFS_KEY = 'home_inventory_v5_alarm_prefs';
+    const CUSTOM_AUDIO_KEY = 'home_inventory_v5_custom_audio';
+    let activeAudioCtx = null;
+    let activeCustomAudio = null;
+
+    function loadAlarmPrefs() {
+      try {
+        const raw = localStorage.getItem(ALARM_PREFS_KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          return {
+            tone: p.tone || 'classic',
+            volume: Math.min(100, Math.max(10, Number(p.volume) || 90)),
+            customName: p.customName || ''
+          };
+        }
+      } catch (e) {}
+      return { tone: 'classic', volume: 90, customName: '' };
+    }
+
+    function saveAlarmPrefs() {
+      try {
+        localStorage.setItem(ALARM_PREFS_KEY, JSON.stringify(alarmPrefs));
+      } catch (e) {}
+    }
+
+    let alarmPrefs = loadAlarmPrefs();
+    let customAudioDataUrl = '';
+    try { customAudioDataUrl = localStorage.getItem(CUSTOM_AUDIO_KEY) || ''; } catch (e) {}
+
+    function stopAlarmSound() {
+      if (activeCustomAudio) {
+        try {
+          activeCustomAudio.pause();
+          activeCustomAudio.currentTime = 0;
+        } catch (e) {}
+        activeCustomAudio = null;
+      }
+      if (activeAudioCtx) {
+        try { activeAudioCtx.close(); } catch (e) {}
+        activeAudioCtx = null;
+      }
+    }
+
+    function playToneNote(ctx, master, type, freq, startOffset, duration, endFreq) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+      if (endFreq) {
+        osc.frequency.linearRampToValueAtTime(endFreq, ctx.currentTime + startOffset + duration);
+      }
+      g.gain.setValueAtTime(0.001, ctx.currentTime + startOffset);
+      g.gain.linearRampToValueAtTime(1.0, ctx.currentTime + startOffset + 0.012);
+      g.gain.setValueAtTime(0.95, ctx.currentTime + startOffset + Math.max(0.02, duration - 0.025));
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + duration);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(ctx.currentTime + startOffset);
+      osc.stop(ctx.currentTime + startOffset + duration + 0.01);
+    }
+
+    function playAlarmSound(forcePreview = false) {
+      if (!soundEnabled && !forcePreview) return;
+      stopAlarmSound();
+
+      const vol = Math.min(1, Math.max(0.1, (Number(alarmPrefs.volume) || 90) / 100));
+
+      // Custom audio file playback
+      if (alarmPrefs.tone === 'custom' && customAudioDataUrl) {
+        try {
+          const audio = new Audio(customAudioDataUrl);
+          audio.volume = vol;
+          activeCustomAudio = audio;
+          audio.play().catch(() => {
+            showToast('Tap the page first so the browser can play your custom alarm.');
+          });
+          return;
+        } catch (e) {}
+      }
+
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        activeAudioCtx = ctx;
+        const master = ctx.createGain();
+        // Compressor + high gain keeps alarms loud and clear without ugly clipping
+        const comp = ctx.createDynamicsCompressor();
+        master.gain.value = vol * 0.9;
+        master.connect(comp);
+        comp.connect(ctx.destination);
+
+        const tone = alarmPrefs.tone || 'classic';
+
+        if (tone === 'classic') {
+          [0, 0.22, 0.44, 0.85, 1.07, 1.29].forEach(t => playToneNote(ctx, master, 'square', 980, t, 0.14));
+        } else if (tone === 'siren') {
+          playToneNote(ctx, master, 'sawtooth', 620, 0, 0.45, 1320);
+          playToneNote(ctx, master, 'sawtooth', 1320, 0.45, 0.45, 620);
+          playToneNote(ctx, master, 'sawtooth', 620, 0.9, 0.45, 1320);
+          playToneNote(ctx, master, 'sawtooth', 1320, 1.35, 0.45, 620);
+        } else if (tone === 'triple') {
+          [0, 0.16, 0.32, 0.72, 0.88, 1.04].forEach(t => playToneNote(ctx, master, 'square', 1480, t, 0.11));
+        } else if (tone === 'doorbell') {
+          playToneNote(ctx, master, 'triangle', 784, 0, 0.45);
+          playToneNote(ctx, master, 'triangle', 659, 0.42, 0.65);
+          playToneNote(ctx, master, 'sine', 1568, 0, 0.35);
+          playToneNote(ctx, master, 'sine', 1318, 0.42, 0.5);
+        } else if (tone === 'pulse') {
+          for (let i = 0; i < 8; i++) {
+            playToneNote(ctx, master, 'square', i % 2 === 0 ? 1200 : 900, i * 0.15, 0.10);
+          }
+        } else if (tone === 'radar') {
+          [0, 0.65, 1.3].forEach(t => playToneNote(ctx, master, 'sine', 1100, t, 0.42, 1020));
+        } else if (tone === 'descending') {
+          playToneNote(ctx, master, 'sawtooth', 1200, 0, 0.22);
+          playToneNote(ctx, master, 'sawtooth', 900, 0.24, 0.22);
+          playToneNote(ctx, master, 'sawtooth', 620, 0.48, 0.34);
+          playToneNote(ctx, master, 'sawtooth', 1200, 0.96, 0.22);
+          playToneNote(ctx, master, 'sawtooth', 900, 1.2, 0.22);
+          playToneNote(ctx, master, 'sawtooth', 620, 1.44, 0.34);
+        } else if (tone === 'rising') {
+          [523, 659, 784, 1046].forEach((f, idx) => playToneNote(ctx, master, 'triangle', f, idx * 0.16, 0.3));
+        } else if (tone === 'buzzer') {
+          [0, 0.55].forEach(t => {
+            playToneNote(ctx, master, 'sawtooth', 220, t, 0.4);
+            playToneNote(ctx, master, 'square', 235, t, 0.4);
+          });
+        } else if (tone === 'bell') {
+          [0, 0.55].forEach(t => {
+            playToneNote(ctx, master, 'sine', 1046, t, 0.5);
+            playToneNote(ctx, master, 'sine', 2093, t, 0.35);
+            playToneNote(ctx, master, 'sine', 3136, t, 0.2);
+          });
+        } else {
+          // soft two-tone (still clear and loud)
+          playToneNote(ctx, master, 'triangle', 880, 0, 0.24);
+          playToneNote(ctx, master, 'triangle', 660, 0.26, 0.32);
+          playToneNote(ctx, master, 'triangle', 880, 0.68, 0.24);
+          playToneNote(ctx, master, 'triangle', 660, 0.94, 0.32);
+        }
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'pointer-events-none');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0', 'pointer-events-none');
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatQty(num) {
+      const n = Number(num);
+      return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+    }
+
+    function isLow(item) {
+      return Number(item.min) > 0 && Number(item.qty) < Number(item.min);
+    }
+
+    function renderTabsBar() {
+      const bar = document.getElementById('tabsBar');
+      const allBtnCls = activeTab === '__ALL__'
+        ? 'bg-slate-900 text-white border-slate-900'
+        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100';
+
+      let html = `<button type="button" data-tab="__ALL__" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border whitespace-nowrap transition ${allBtnCls}">
+        All <span class="opacity-75">(${items.length})</span>
+      </button>`;
+
+      tabs.forEach(t => {
+        const count = items.filter(i => i.tab === t).length;
+        const lowCount = items.filter(i => i.tab === t && isLow(i)).length;
+        const isAct = activeTab === t;
+        const cls = isAct
+          ? 'bg-indigo-600 text-white border-indigo-600'
+          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
+        const dot = lowCount > 0 ? `<span class="ml-1 inline-block w-1.5 h-1.5 rounded-full ${isAct ? 'bg-amber-300' : 'bg-red-500'}"></span>` : '';
+        html += `<button type="button" data-tab="${escapeHtml(t)}" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border whitespace-nowrap transition flex items-center gap-1 ${cls}">
+          <span>${escapeHtml(t)}</span>
+          <span class="opacity-75">(${count})</span>${dot}
+        </button>`;
+      });
+
+      bar.innerHTML = html;
+
+      const refBtn = document.getElementById('tabRefillBtn');
+      if (activeTab === '__REFILL__') {
+        refBtn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-red-600 bg-red-600 text-white transition';
+      } else {
+        refBtn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition';
+      }
+
+      const manageBtn = document.getElementById('manageTabBtn');
+      manageBtn.classList.toggle('hidden', activeTab === '__ALL__' || activeTab === '__REFILL__');
+
+      document.getElementById('addBtnLabel').textContent =
+        (activeTab !== '__ALL__' && activeTab !== '__REFILL__')
+          ? `Add to ${activeTab}`
+          : 'Add Item';
+    }
+
+    function populateFilterDropdowns(tabItems) {
+      const catSel = document.getElementById('categoryFilter');
+      const prevCat = catSel.value;
+      const cats = Array.from(new Set(tabItems.map(i => i.category).filter(Boolean))).sort();
+      catSel.innerHTML = '<option value="ALL">All Categories</option>' +
+        cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      if (cats.includes(prevCat)) catSel.value = prevCat;
+
+      const locSel = document.getElementById('locationFilter');
+      const prevLoc = locSel.value;
+      const locs = Array.from(new Set(tabItems.map(i => (i.location || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+      locSel.innerHTML = '<option value="ALL">All Locations</option>' +
+        locs.map(l => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join('');
+      if (locs.includes(prevLoc)) locSel.value = prevLoc;
+    }
+
+    function render() {
+      applyUiPrefs();
+      renderTabsBar();
+
+      const lowItems = items.filter(isLow);
+      const uniqueLocs = new Set(items.map(i => (i.location || '').trim().toLowerCase()).filter(Boolean));
+      const tabItems = activeTab === '__ALL__'
+        ? items
+        : (activeTab === '__REFILL__' ? lowItems : items.filter(i => i.tab === activeTab));
+
+      populateFilterDropdowns(tabItems);
+
+      const search = document.getElementById('searchInput').value.trim().toLowerCase();
+      const cat = document.getElementById('categoryFilter').value;
+      const loc = document.getElementById('locationFilter').value;
+
+      document.getElementById('statTotal').textContent = String(items.length);
+      document.getElementById('statTabTotal').textContent = String(tabItems.length);
+      document.getElementById('statLow').textContent = String(lowItems.length);
+      document.getElementById('statLocations').textContent = String(uniqueLocs.size);
+      document.getElementById('tabRefillBadge').textContent = String(lowItems.length);
+
+      // Alarm banner
+      const banner = document.getElementById('alarmBanner');
+      if (lowItems.length > 0 && activeTab !== '__REFILL__') {
+        banner.classList.remove('hidden');
+        document.getElementById('alarmTitle').textContent = `Low Stock (${lowItems.length}): `;
+        const preview = lowItems.slice(0, 5).map(i => `${i.name} (${formatQty(i.qty)}/${formatQty(i.min)})`).join(', ');
+        document.getElementById('alarmText').textContent = preview + (lowItems.length > 5 ? ` +${lowItems.length - 5} more` : '');
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      // Views
+      const invView = document.getElementById('inventoryView');
+      const refView = document.getElementById('refillView');
+      if (activeTab === '__REFILL__') {
+        invView.classList.add('hidden');
+        refView.classList.remove('hidden');
+      } else {
+        invView.classList.remove('hidden');
+        refView.classList.add('hidden');
+      }
+
+      // Show/hide Tab column in table (only really needed on "All" view)
+      const showTabCol = activeTab === '__ALL__';
+      document.getElementById('colTabHeader').classList.toggle('hidden', !showTabCol);
+
+      // Filter button styling
+      const lowBtn = document.getElementById('lowFilterToggle');
+      lowBtn.className = showLowOnly
+        ? 'px-2.5 py-1 text-xs font-semibold rounded-lg border border-red-300 bg-red-600 text-white hover:bg-red-700 transition'
+        : 'px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition';
+
+      const hasFilters = Boolean(search) || cat !== 'ALL' || loc !== 'ALL' || showLowOnly;
+      document.getElementById('clearFiltersBtn').classList.toggle('hidden', !hasFilters);
+
+      // Sound button UI
+      document.getElementById('soundLabel').textContent = soundEnabled ? 'Sound: On' : 'Sound: Off';
+      document.getElementById('soundIcon').setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
+
+      // Filtered table rows
+      const filtered = tabItems.filter(item => {
+        if (showLowOnly && !isLow(item)) return false;
+        if (cat !== 'ALL' && item.category !== cat) return false;
+        if (loc !== 'ALL' && (item.location || '').trim() !== loc) return false;
+        if (search) {
+          const hay = `${item.name} ${item.location} ${item.category} ${item.tab || ''} ${item.notes || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('statShowing').textContent = String(filtered.length);
+
+      const tbody = document.getElementById('inventoryBody');
+      const empty = document.getElementById('emptyState');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+      } else {
+        empty.classList.add('hidden');
+        tbody.innerHTML = filtered.map(item => {
+          const low = isLow(item);
+          const rowCls = low ? 'bg-red-50/70 hover:bg-red-50' : 'hover:bg-slate-50';
+          const badgeCls = low
+            ? 'bg-red-100 text-red-700'
+            : (Number(item.min) > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500');
+          const badgeText = low ? 'LOW' : (Number(item.min) > 0 ? 'OK' : '—');
+          const noteHtml = item.notes
+            ? `<span class="ml-1.5 text-[0.9em] text-amber-700">(${escapeHtml(item.notes)})</span>`
+            : '';
+          const tabCell = showTabCol
+            ? `<td class="border-r border-slate-100 text-slate-600 hidden md:table-cell whitespace-nowrap"><span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[0.88em]">${escapeHtml(item.tab || 'Home / Common')}</span></td>`
+            : '';
+
+          return `
+            <tr class="${rowCls} transition">
+              <td class="border-r border-slate-100 text-slate-400 fit-hide-col">${item.id}</td>
+              <td class="border-r border-slate-100">
+                <span class="font-medium text-slate-900">${escapeHtml(item.name)}</span>${noteHtml}
+              </td>
+              ${tabCell}
+              <td class="border-r border-slate-100 text-slate-600 whitespace-nowrap fit-hide-col">${escapeHtml(item.category)}</td>
+              <td class="border-r border-slate-100 text-slate-600 whitespace-nowrap">${item.location ? escapeHtml(item.location) : '<span class="text-slate-300">—</span>'}</td>
+              <td class="border-r border-slate-100 whitespace-nowrap">
+                <div class="flex items-center justify-center gap-1 fit-wrap-qty">
+                  <button type="button" data-action="dec" data-id="${item.id}" aria-label="Decrease quantity"
+                    class="qty-btn rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-bold flex items-center justify-center leading-none">−</button>
+                  <span class="min-w-[3.4rem] text-center font-semibold ${low ? 'text-red-700' : 'text-slate-900'}">
+                    ${formatQty(item.qty)} <span class="font-normal text-slate-500 text-[0.88em]">${escapeHtml(item.unit)}</span>
+                  </span>
+                  <button type="button" data-action="inc" data-id="${item.id}" aria-label="Increase quantity"
+                    class="qty-btn rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-bold flex items-center justify-center leading-none">+</button>
+                </div>
+              </td>
+              <td class="border-r border-slate-100 text-center text-slate-600 whitespace-nowrap">
+                ${Number(item.min) > 0 ? `${formatQty(item.min)}` : '<span class="text-slate-300">—</span>'}
+              </td>
+              <td class="border-r border-slate-100 whitespace-nowrap">
+                <span class="inline-block px-1.5 py-0.5 text-[0.85em] font-semibold rounded ${badgeCls}">${badgeText}</span>
+              </td>
+              <td class="text-right whitespace-nowrap">
+                <button type="button" data-action="edit" data-id="${item.id}" aria-label="Edit item"
+                  class="p-1 rounded text-slate-500 hover:text-indigo-600 hover:bg-indigo-50">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-action="del" data-id="${item.id}" aria-label="Remove item"
+                  class="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // Refill list rendering
+      const refContainer = document.getElementById('refillListContainer');
+      const refEmpty = document.getElementById('refillEmptyState');
+      if (lowItems.length === 0) {
+        refContainer.innerHTML = '';
+        refEmpty.classList.remove('hidden');
+      } else {
+        refEmpty.classList.add('hidden');
+        refContainer.innerHTML = lowItems.map(item => {
+          const need = Math.max(0, Math.round((Number(item.min) - Number(item.qty)) * 100) / 100);
+          return `
+            <div class="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50 transition">
+              <div class="text-xs">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-semibold text-slate-900">${escapeHtml(item.name)}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">${escapeHtml(item.tab || 'Home / Common')}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-semibold">Need +${formatQty(need)} ${escapeHtml(item.unit)}</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">
+                  Have: <strong>${formatQty(item.qty)}</strong> · Min: <strong>${formatQty(item.min)} ${escapeHtml(item.unit)}</strong> · Location: ${escapeHtml(item.location || 'Not set')}
+                </p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-refill-action="edit" data-id="${item.id}" class="px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100">
+                  Edit
+                </button>
+                <button type="button" data-refill-action="restock" data-id="${item.id}" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">
+                  Refill to ${formatQty(item.min)}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    // Tab clicks
+    document.getElementById('tabsBar').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-tab]');
+      if (!btn) return;
+      activeTab = btn.getAttribute('data-tab');
+      document.getElementById('categoryFilter').value = 'ALL';
+      document.getElementById('locationFilter').value = 'ALL';
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    render();
+    });
+
+    document.getElementById('tabRefillBtn').addEventListener('click', () => {
+      activeTab = '__REFILL__';
+      render();
+    });
+    document.getElementById('goToRefillBtn').addEventListener('click', () => {
+      activeTab = '__REFILL__';
+      render();
+    });
+
+    // Density & Font Size controls
+    document.getElementById('fontDecBtn').addEventListener('click', () => {
+      uiPrefs.fontSize = Math.max(9, uiPrefs.fontSize - 1);
+      saveUiPrefs();
+      applyUiPrefs();
+    });
+    document.getElementById('fontIncBtn').addEventListener('click', () => {
+      uiPrefs.fontSize = Math.min(15, uiPrefs.fontSize + 1);
+      saveUiPrefs();
+      applyUiPrefs();
+    });
+    document.getElementById('densityToggleBtn').addEventListener('click', () => {
+      if (uiPrefs.mode === 'fit') {
+        uiPrefs.mode = 'compact';
+        if (uiPrefs.fontSize > 12) uiPrefs.fontSize = 11;
+      } else if (uiPrefs.mode === 'compact') {
+        uiPrefs.mode = 'normal';
+        if (uiPrefs.fontSize < 13) uiPrefs.fontSize = 13;
+      } else {
+        uiPrefs.mode = 'fit';
+        if (uiPrefs.fontSize > 11) uiPrefs.fontSize = 10;
+      }
+      saveUiPrefs();
+      applyUiPrefs();
+      showToast('Switched to ' + uiPrefs.mode.toUpperCase() + ' view.');
+    });
+
+    // New / Manage Tab modal
+    function openTabModal(editOldName = '') {
+      const modal = document.getElementById('tabModal');
+      document.getElementById('tabEditOldName').value = editOldName;
+      document.getElementById('fTabName').value = editOldName;
+      document.getElementById('tabModalTitle').textContent = editOldName ? 'Rename / Delete Tab' : 'Create New Tab';
+      document.getElementById('deleteTabBtn').classList.toggle('hidden', !editOldName || tabs.length <= 1);
+      modal.classList.remove('hidden');
+      document.getElementById('fTabName').focus();
+    }
+    function closeTabModal() {
+      document.getElementById('tabModal').classList.add('hidden');
+    }
+    document.getElementById('openNewTabBtn').addEventListener('click', () => openTabModal(''));
+    document.getElementById('manageTabBtn').addEventListener('click', () => {
+      if (activeTab !== '__ALL__' && activeTab !== '__REFILL__') openTabModal(activeTab);
+    });
+    document.getElementById('closeTabModalBtn').addEventListener('click', closeTabModal);
+    document.getElementById('cancelTabModalBtn').addEventListener('click', closeTabModal);
+    document.getElementById('tabModal').addEventListener('click', (e) => {
+      if (e.target.id === 'tabModal') closeTabModal();
+    });
+
+    document.getElementById('tabForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const oldName = document.getElementById('tabEditOldName').value;
+      const newName = document.getElementById('fTabName').value.trim();
+      if (!newName) return;
+
+      if (oldName) {
+        if (newName !== oldName && tabs.includes(newName)) {
+          showToast(`A tab named "${newName}" already exists.`);
+          return;
+        }
+        const idx = tabs.indexOf(oldName);
+        if (idx !== -1) tabs[idx] = newName;
+        items.forEach(i => { if (i.tab === oldName) i.tab = newName; });
+        activeTab = newName;
+        saveTabs();
+        saveItems();
+        closeTabModal();
+        render();
+        showToast(`Renamed tab to "${newName}".`);
+      } else {
+        if (tabs.includes(newName)) {
+          activeTab = newName;
+          closeTabModal();
+          render();
+          showToast(`Switched to existing tab "${newName}".`);
+          return;
+        }
+        tabs.push(newName);
+        activeTab = newName;
+        saveTabs();
+        closeTabModal();
+        render();
+        showToast(`Created tab "${newName}".`);
+      }
+    });
+
+    document.getElementById('deleteTabBtn').addEventListener('click', () => {
+      const oldName = document.getElementById('tabEditOldName').value;
+      if (!oldName || tabs.length <= 1) return;
+      const count = items.filter(i => i.tab === oldName).length;
+      const fallbackTab = tabs.find(t => t !== oldName);
+      if (count > 0 && fallbackTab) {
+        items.forEach(i => { if (i.tab === oldName) i.tab = fallbackTab; });
+        saveItems();
+      }
+      tabs = tabs.filter(t => t !== oldName);
+      activeTab = fallbackTab || '__ALL__';
+      saveTabs();
+      closeTabModal();
+      render();
+      showToast(count > 0 ? `Deleted "${oldName}" and moved ${count} item(s) to "${fallbackTab}".` : `Deleted tab "${oldName}".`);
+    });
+
+    // Item Modal helpers
+    function openModal(item = null) {
+      const modal = document.getElementById('itemModal');
+      const tabSel = document.getElementById('fTab');
+      tabSel.innerHTML = tabs.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+
+      if (item) {
+        document.getElementById('modalTitle').textContent = `Edit Item #${item.id}`;
+        document.getElementById('editItemId').value = String(item.id);
+        document.getElementById('fName').value = item.name;
+        document.getElementById('fTab').value = tabs.includes(item.tab) ? item.tab : tabs[0];
+        document.getElementById('fCategory').value = item.category || 'Other';
+        document.getElementById('fLocation').value = item.location || '';
+        document.getElementById('fQty').value = String(item.qty);
+        document.getElementById('fUnit').value = item.unit || 'nos';
+        document.getElementById('fMin').value = String(item.min || 0);
+        document.getElementById('fNotes').value = item.notes || '';
+      } else {
+        document.getElementById('modalTitle').textContent = 'Add New Item';
+        document.getElementById('editItemId').value = '';
+        document.getElementById('itemForm').reset();
+        const defTab = (activeTab !== '__ALL__' && activeTab !== '__REFILL__') ? activeTab : tabs[0];
+        document.getElementById('fTab').value = defTab;
+        if (defTab.toLowerCase().includes('food')) document.getElementById('fCategory').value = 'Food';
+        else if (defTab.toLowerCase().includes('batter')) document.getElementById('fCategory').value = 'Batteries';
+        else if (defTab.toLowerCase().includes('travel')) document.getElementById('fCategory').value = 'Travel';
+        else document.getElementById('fCategory').value = 'Other';
+        document.getElementById('fQty').value = '1';
+        document.getElementById('fUnit').value = 'nos';
+        document.getElementById('fMin').value = '0';
+      }
+      modal.classList.remove('hidden');
+      document.getElementById('fName').focus();
+    }
+
+    function closeModal() {
+      document.getElementById('itemModal').classList.add('hidden');
+    }
+
+    document.getElementById('openAddModalBtn').addEventListener('click', () => openModal(null));
+    document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    document.getElementById('cancelModalBtn').addEventListener('click', closeModal);
+    document.getElementById('itemModal').addEventListener('click', (e) => {
+      if (e.target.id === 'itemModal') closeModal();
+    });
+
+    document.getElementById('itemForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('editItemId').value;
+      const name = document.getElementById('fName').value.trim();
+      const tab = document.getElementById('fTab').value || tabs[0];
+      const category = document.getElementById('fCategory').value;
+      const location = document.getElementById('fLocation').value.trim();
+      const qty = Math.max(0, Number(document.getElementById('fQty').value) || 0);
+      const unit = document.getElementById('fUnit').value.trim() || 'nos';
+      const min = Math.max(0, Number(document.getElementById('fMin').value) || 0);
+      const notes = document.getElementById('fNotes').value.trim();
+
+      if (!name) return;
+
+      if (editId) {
+        const idx = items.findIndex(i => i.id === Number(editId));
+        if (idx !== -1) {
+          const wasLow = isLow(items[idx]);
+          items[idx] = { ...items[idx], name, tab, category, location, qty, unit, min, notes };
+          saveItems();
+          render();
+          if (isLow(items[idx]) && !wasLow) {
+            playAlarmSound();
+            showToast(`Alarm: "${name}" is below min (${formatQty(qty)}/${formatQty(min)} ${unit}).`);
+          } else {
+            showToast(`Updated "${name}".`);
+          }
+        }
+      } else {
+        const nextId = items.reduce((max, i) => Math.max(max, Number(i.id) || 0), 0) + 1;
+        const newItem = { id: nextId, name, tab, category, location, qty, unit, min, notes };
+        items.unshift(newItem);
+        saveItems();
+        render();
+        if (isLow(newItem)) {
+          playAlarmSound();
+          showToast(`Low stock alarm: "${name}" is below ${formatQty(min)} ${unit}.`);
+        } else {
+          showToast(`Added "${name}" to ${tab}.`);
+        }
+      }
+      closeModal();
+    });
+
+    // Table actions
+    document.getElementById('inventoryBody').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const id = Number(btn.getAttribute('data-id'));
+      const action = btn.getAttribute('data-action');
+      const idx = items.findIndex(i => i.id === id);
+      if (idx === -1) return;
+
+      const item = items[idx];
+      if (action === 'inc') {
+        item.qty = Math.round((Number(item.qty) + 1) * 100) / 100;
+        saveItems();
+        render();
+      } else if (action === 'dec') {
+        const wasLow = isLow(item);
+        item.qty = Math.max(0, Math.round((Number(item.qty) - 1) * 100) / 100);
+        saveItems();
+        render();
+        if (isLow(item) && !wasLow) {
+          playAlarmSound();
+          showToast(`Alarm: ${item.name} is low (${formatQty(item.qty)} ${item.unit}). Time to refill!`);
+        } else if (isLow(item)) {
+          playAlarmSound();
+          showToast(`Still low: ${item.name} (${formatQty(item.qty)}/${formatQty(item.min)} ${item.unit}).`);
+        }
+      } else if (action === 'edit') {
+        openModal(item);
+      } else if (action === 'del') {
+        const removed = item.name;
+        items.splice(idx, 1);
+        saveItems();
+        render();
+        showToast(`Removed "${removed}".`);
+      }
+    });
+
+    // Refill list actions
+    document.getElementById('refillListContainer').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-refill-action]');
+      if (!btn) return;
+      const id = Number(btn.getAttribute('data-id'));
+      const action = btn.getAttribute('data-refill-action');
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+
+      if (action === 'edit') {
+        openModal(item);
+      } else if (action === 'restock') {
+        item.qty = Number(item.min);
+        saveItems();
+        render();
+        showToast(`Restocked "${item.name}" to ${formatQty(item.qty)} ${item.unit}.`);
+      }
+    });
+
+    document.getElementById('restockAllBtn').addEventListener('click', () => {
+      const lowItems = items.filter(isLow);
+      if (lowItems.length === 0) return;
+      lowItems.forEach(i => { i.qty = Number(i.min); });
+      saveItems();
+      render();
+      showToast(`Restocked ${lowItems.length} item(s) to minimum level.`);
+    });
+
+    document.getElementById('copyRefillBtn').addEventListener('click', () => {
+      const lowItems = items.filter(isLow);
+      if (lowItems.length === 0) {
+        showToast('Refill list is empty.');
+        return;
+      }
+      const text = 'Home Inventory Refill List:\n' + lowItems.map(i => {
+        const need = Math.max(0, Math.round((Number(i.min) - Number(i.qty)) * 100) / 100);
+        return `- [${i.tab || 'Home / Common'}] ${i.name}: need ${formatQty(need)} ${i.unit} (have ${formatQty(i.qty)}/${formatQty(i.min)})`;
+      }).join('\n');
+
+      const fallbackCopy = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Copied refill list!');
+        } catch (err) {
+          showToast('Could not copy list.');
+        }
+        document.body.removeChild(ta);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Copied refill list!')).catch(fallbackCopy);
+      } else {
+        fallbackCopy();
+      }
+    });
+
+    // Filters
+    document.getElementById('searchInput').addEventListener('input', render);
+    document.getElementById('categoryFilter').addEventListener('change', render);
+    document.getElementById('locationFilter').addEventListener('change', render);
+    document.getElementById('lowFilterToggle').addEventListener('click', () => {
+      showLowOnly = !showLowOnly;
+      render();
+    });
+    document.getElementById('clearFiltersBtn').addEventListener('click', () => {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('categoryFilter').value = 'ALL';
+      document.getElementById('locationFilter').value = 'ALL';
+      showLowOnly = false;
+      render();
+    });
+
+    // Sound controls
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      saveSoundPreference();
+      render();
+      if (soundEnabled) playAlarmSound();
+    });
+
+    function syncAlarmModalUi() {
+      document.getElementById('alarmVolumeSlider').value = String(alarmPrefs.volume);
+      document.getElementById('alarmVolumeLabel').textContent = alarmPrefs.volume + '%';
+      document.getElementById('alarmToneSelect').value = alarmPrefs.tone;
+      const customLbl = document.getElementById('customAudioLabel');
+      const clearBtn = document.getElementById('clearCustomAudioBtn');
+      if (customAudioDataUrl && alarmPrefs.customName) {
+        customLbl.textContent = 'Loaded: ' + alarmPrefs.customName;
+        clearBtn.classList.remove('hidden');
+      } else {
+        customLbl.textContent = 'No custom audio file selected yet.';
+        clearBtn.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('openAlarmModalBtn').addEventListener('click', () => {
+      syncAlarmModalUi();
+      document.getElementById('alarmModal').classList.remove('hidden');
+    });
+    document.getElementById('closeAlarmModalBtn').addEventListener('click', () => {
+      document.getElementById('alarmModal').classList.add('hidden');
+    });
+    document.getElementById('alarmModal').addEventListener('click', (e) => {
+      if (e.target.id === 'alarmModal') document.getElementById('alarmModal').classList.add('hidden');
+    });
+
+    document.getElementById('alarmVolumeSlider').addEventListener('input', (e) => {
+      alarmPrefs.volume = Number(e.target.value) || 90;
+      document.getElementById('alarmVolumeLabel').textContent = alarmPrefs.volume + '%';
+      saveAlarmPrefs();
+    });
+
+    document.getElementById('alarmToneSelect').addEventListener('change', (e) => {
+      alarmPrefs.tone = e.target.value;
+      saveAlarmPrefs();
+      if (alarmPrefs.tone === 'custom' && !customAudioDataUrl) {
+        showToast('Upload an audio file below to use Custom Sound.');
+      } else {
+        playAlarmSound(true);
+      }
+    });
+
+    document.getElementById('customAudioInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        customAudioDataUrl = dataUrl;
+        alarmPrefs.customName = file.name;
+        alarmPrefs.tone = 'custom';
+        saveAlarmPrefs();
+        try {
+          localStorage.setItem(CUSTOM_AUDIO_KEY, dataUrl);
+          showToast('Saved custom alarm: ' + file.name);
+        } catch (err) {
+          showToast('Loaded "' + file.name + '" for this session (too large for permanent browser storage).');
+        }
+        syncAlarmModalUi();
+        playAlarmSound(true);
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('clearCustomAudioBtn').addEventListener('click', () => {
+      stopAlarmSound();
+      customAudioDataUrl = '';
+      alarmPrefs.customName = '';
+      if (alarmPrefs.tone === 'custom') alarmPrefs.tone = 'classic';
+      try { localStorage.removeItem(CUSTOM_AUDIO_KEY); } catch (e) {}
+      saveAlarmPrefs();
+      syncAlarmModalUi();
+      showToast('Removed custom sound.');
+    });
+
+    document.getElementById('modalPreviewAlarmBtn').addEventListener('click', () => {
+      playAlarmSound(true);
+    });
+    document.getElementById('stopAlarmBtn').addEventListener('click', () => {
+      stopAlarmSound();
+    });
+
+    document.getElementById('testAlarmBtn').addEventListener('click', () => {
+      if (!soundEnabled) {
+        soundEnabled = true;
+        saveSoundPreference();
+        render();
+      }
+      playAlarmSound(true);
+      showToast('Playing alarm at ' + alarmPrefs.volume + '% volume.');
+    });
+
+    // Export CSV (all tabs)
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const header = ['No', 'Tab', 'Item Name', 'Category', 'Location', 'Quantity', 'Unit', 'Min Alarm Level', 'Status', 'Notes'];
+      const rows = items.map(i => [
+        i.id,
+        i.tab || 'Home / Common',
+        i.name,
+        i.category,
+        i.location || '',
+        formatQty(i.qty),
+        i.unit,
+        formatQty(i.min),
+        isLow(i) ? 'LOW - REFILL' : (Number(i.min) > 0 ? 'OK' : ''),
+        i.notes || ''
+      ]);
+      const csv = [header, ...rows]
+        .map(row => row.map(val => `"${String(val).replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      try {
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'home-inventory-all-tabs.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Downloaded home-inventory-all-tabs.csv!');
+      } catch (e) {
+        showToast('Could not export CSV in this view.');
+      }
+    });
+
+    // --- Step 3: Google Drive / Google Sheets Sync ---
+    const DRIVE_URL_KEY = 'home_inventory_v4_drive_url';
+    const AUTO_SYNC_KEY = 'home_inventory_v6_auto_sync';
+    const APPS_SCRIPT_CODE = `function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('InventoryData') || ss.insertSheet('InventoryData');
+    var payload = JSON.parse(e.postData.contents);
+    var items = payload.items || [];
+    sheet.clearContents();
+    sheet.appendRow(['ID', 'Tab', 'Item Name', 'Category', 'Location', 'Quantity', 'Unit', 'Min Alarm', 'Notes']);
+    if (items.length > 0) {
+      var rows = items.map(function(i) {
+        return [i.id, i.tab || 'Home / Common', i.name, i.category, i.location || '', i.qty, i.unit, i.min, i.notes || ''];
+      });
+      sheet.getRange(2, 1, rows.length, 9).setValues(rows);
+    }
+    var updatedAt = new Date().toISOString();
+    PropertiesService.getScriptProperties().setProperty('lastUpdated', updatedAt);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, count: items.length, updatedAt: updatedAt }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function doGet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('InventoryData');
+  var updatedAt = PropertiesService.getScriptProperties().getProperty('lastUpdated') || '';
+  if (!sheet) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, items: [], updatedAt: updatedAt }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  var values = sheet.getDataRange().getValues();
+  var items = [];
+  for (var r = 1; r < values.length; r++) {
+    var row = values[r];
+    if (!row[2]) continue;
+    items.push({
+      id: Number(row[0]) || r,
+      tab: String(row[1] || 'Home / Common'),
+      name: String(row[2]),
+      category: String(row[3] || 'Other'),
+      location: String(row[4] || ''),
+      qty: Number(row[5]) || 0,
+      unit: String(row[6] || 'nos'),
+      min: Number(row[7]) || 0,
+      notes: String(row[8] || '')
+    });
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, items: items, updatedAt: updatedAt }))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+    let autoSyncEnabled = true;
+    try {
+      if (localStorage.getItem(AUTO_SYNC_KEY) === 'false') autoSyncEnabled = false;
+    } catch (e) {}
+    let lastKnownUpdatedAt = '';
+    let autoPushTimer = null;
+    let isSyncing = false;
+    let pollInterval = null;
+
+    function setSyncBadge(state, text) {
+      const badge = document.getElementById('liveSyncBadge');
+      const dot = document.getElementById('liveSyncDot');
+      const lbl = document.getElementById('liveSyncText');
+      if (!badge || !dot || !lbl) return;
+      lbl.textContent = text;
+      if (state === 'ok') {
+        badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-100 text-emerald-800';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-600';
+      } else if (state === 'syncing') {
+        badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-amber-100 text-amber-800';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
+      } else if (state === 'err') {
+        badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-red-100 text-red-700';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-red-600';
+      } else {
+        badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-slate-100 text-slate-600';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
+      }
+    }
+
+    async function pushToDrive(silent = false) {
+      const url = loadDriveUrl();
+      if (!url.startsWith('https://')) return false;
+      const status = document.getElementById('driveStatusText');
+      isSyncing = true;
+      setSyncBadge('syncing', 'Syncing…');
+      if (!silent && status) status.textContent = 'Saving ' + items.length + ' items to shared Google Sheet...';
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ items })
+        });
+        const data = await res.json();
+        if (data && data.updatedAt) lastKnownUpdatedAt = data.updatedAt;
+        setSyncBadge('ok', 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+        if (!silent && status) status.textContent = 'Saved ' + (data.count || items.length) + ' items at ' + new Date().toLocaleTimeString() + '.';
+        if (!silent) showToast('Saved to shared Google Sheet!');
+        return true;
+      } catch (err) {
+        setSyncBadge('err', 'Sync paused');
+        if (!silent && status) status.textContent = 'Could not reach the URL from this view. Open the downloaded .html file in Chrome on your phone/PC to sync directly.';
+        return false;
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    async function pullFromDrive(silent = false) {
+      const url = loadDriveUrl();
+      if (!url.startsWith('https://') || isSyncing) return false;
+      const status = document.getElementById('driveStatusText');
+      isSyncing = true;
+      if (!silent) setSyncBadge('syncing', 'Checking…');
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data && Array.isArray(data.items) && data.items.length > 0) {
+          const isNewer = !lastKnownUpdatedAt || (data.updatedAt && data.updatedAt !== lastKnownUpdatedAt);
+          if (!silent || isNewer) {
+            items = data.items;
+            items.forEach(i => { if (i.tab && !tabs.includes(i.tab)) tabs.push(i.tab); });
+            saveTabs();
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch (e) {}
+            lastKnownUpdatedAt = data.updatedAt || '';
+            render();
+            if (silent && isNewer) showToast('Updated from shared Google Sheet!');
+          }
+          setSyncBadge('ok', 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+          if (!silent && status) status.textContent = 'Loaded ' + items.length + ' items from shared Google Sheet.';
+          if (!silent) showToast('Loaded ' + items.length + ' items from Google Sheet!');
+        } else {
+          setSyncBadge('ok', 'Connected');
+          if (!silent && status) status.textContent = 'Connected, but your Google Sheet is currently empty. Click "Save to Google Sheet" first.';
+        }
+        return true;
+      } catch (err) {
+        setSyncBadge('err', 'Sync paused');
+        if (!silent && status) status.textContent = 'Could not reach the URL from this view. Open the downloaded .html file in Chrome on your phone/PC to sync directly.';
+        return false;
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    function scheduleAutoPush() {
+      if (!autoSyncEnabled) return;
+      const url = loadDriveUrl();
+      if (!url.startsWith('https://')) return;
+      clearTimeout(autoPushTimer);
+      setSyncBadge('syncing', 'Saving…');
+      autoPushTimer = setTimeout(() => { pushToDrive(true); }, 1000);
+    }
+
+    function startAutoSyncPolling() {
+      if (pollInterval) clearInterval(pollInterval);
+      if (!autoSyncEnabled) return;
+      const url = loadDriveUrl();
+      if (!url.startsWith('https://')) {
+        setSyncBadge('local', 'Local only');
+        return;
+      }
+      pullFromDrive(true);
+      pollInterval = setInterval(() => {
+        if (!document.hidden && autoSyncEnabled) pullFromDrive(true);
+      }, 20000);
+    }
+
+    function loadDriveUrl() {
+      try { return localStorage.getItem(DRIVE_URL_KEY) || ''; } catch (e) { return ''; }
+    }
+    function saveDriveUrl(u) {
+      try { localStorage.setItem(DRIVE_URL_KEY, u); } catch (e) {}
+    }
+
+    function openDriveModal() {
+      document.getElementById('driveUrlInput').value = loadDriveUrl();
+      document.getElementById('autoSyncToggle').checked = autoSyncEnabled;
+      document.getElementById('driveModal').classList.remove('hidden');
+    }
+    document.getElementById('autoSyncToggle').addEventListener('change', (e) => {
+      autoSyncEnabled = Boolean(e.target.checked);
+      try { localStorage.setItem(AUTO_SYNC_KEY, String(autoSyncEnabled)); } catch (err) {}
+      if (autoSyncEnabled) {
+        startAutoSyncPolling();
+        showToast('Auto-sync turned ON.');
+      } else {
+        if (pollInterval) clearInterval(pollInterval);
+        setSyncBadge('local', 'Manual sync');
+        showToast('Auto-sync turned OFF.');
+      }
+    });
+    function closeDriveModal() {
+      document.getElementById('driveModal').classList.add('hidden');
+    }
+
+    document.getElementById('openDriveModalBtn').addEventListener('click', openDriveModal);
+    document.getElementById('closeDriveModalBtn').addEventListener('click', closeDriveModal);
+    document.getElementById('driveModal').addEventListener('click', (e) => {
+      if (e.target.id === 'driveModal') closeDriveModal();
+    });
+
+    document.getElementById('copyAppsScriptBtn').addEventListener('click', () => {
+      const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = APPS_SCRIPT_CODE;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Copied Apps Script code!');
+        } catch (err) {
+          showToast('Could not copy automatically.');
+        }
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(APPS_SCRIPT_CODE).then(() => showToast('Copied Apps Script code!')).catch(fallback);
+      } else {
+        fallback();
+      }
+    });
+
+    document.getElementById('drivePushBtn').addEventListener('click', async () => {
+      const url = document.getElementById('driveUrlInput').value.trim();
+      const status = document.getElementById('driveStatusText');
+      if (!url.startsWith('https://')) {
+        status.textContent = 'Paste a valid https:// Google Apps Script Web App URL first.';
+        return;
+      }
+      saveDriveUrl(url);
+      const ok = await pushToDrive(false);
+      if (ok && autoSyncEnabled) startAutoSyncPolling();
+    });
+
+    document.getElementById('drivePullBtn').addEventListener('click', async () => {
+      const url = document.getElementById('driveUrlInput').value.trim();
+      const status = document.getElementById('driveStatusText');
+      if (!url.startsWith('https://')) {
+        status.textContent = 'Paste a valid https:// Google Apps Script Web App URL first.';
+        return;
+      }
+      saveDriveUrl(url);
+      const ok = await pullFromDrive(false);
+      if (ok && autoSyncEnabled) startAutoSyncPolling();
+    });
+
+    document.getElementById('downloadJsonBtn').addEventListener('click', () => {
+      try {
+        const blob = new Blob([JSON.stringify({ tabs, items }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'home-inventory-backup.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Downloaded home-inventory-backup.json!');
+      } catch (e) {
+        showToast('Could not download backup in this view.');
+      }
+    });
+
+    document.getElementById('restoreJsonInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          if (Array.isArray(parsed.items)) {
+            items = parsed.items;
+            if (Array.isArray(parsed.tabs) && parsed.tabs.length > 0) tabs = parsed.tabs;
+            items.forEach(i => { if (i.tab && !tabs.includes(i.tab)) tabs.push(i.tab); });
+            saveTabs();
+            saveItems();
+            render();
+            showToast('Restored ' + items.length + ' items from backup!');
+          } else {
+            showToast('Invalid backup file format.');
+          }
+        } catch (err) {
+          showToast('Could not read backup file.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    render();
+    startAutoSyncPolling();
+  </script>
+</body>
+</html>
